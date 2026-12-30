@@ -1,0 +1,413 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 0: Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Shared hardened primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    // Bootstrapped app creator / owner admin (strictly requires verified email)
+    function isOwnerAdmin() {
+      return isVerified()
+        && request.auth.token.email == 'haripriyamotordrivingschool@gmail.com';
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidDateString(value) {
+      return value is string && value.size() == 10 && value.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isMovieOwner(movieId) {
+      return isValidId(movieId)
+        && exists(/databases/$(database)/documents/movies/$(movieId))
+        && get(/databases/$(database)/documents/movies/$(movieId)).data.ownerId == request.auth.uid;
+    }
+
+    // Validation blueprint: Movie
+    function isValidMovie(data) {
+      return data.keys().hasAll([
+          'ownerId', 'title', 'releaseYear', 'language', 'genre',
+          'runtimeMinutes', 'director', 'certification', 'posterKey',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'title', 'releaseYear', 'language', 'genre',
+          'runtimeMinutes', 'director', 'productionHouse', 'certification',
+          'synopsis', 'posterKey', 'theatricalReleaseDate',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && (data.ownerId == request.auth.uid || isOwnerAdmin())
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.releaseYear is number && data.releaseYear >= 1900 && data.releaseYear <= 2035
+        && data.language is string && data.language.size() >= 1 && data.language.size() <= 60
+        && data.genre is string && data.genre.size() >= 1 && data.genre.size() <= 60
+        && data.runtimeMinutes is number && data.runtimeMinutes >= 1 && data.runtimeMinutes <= 600
+        && data.director is string && data.director.size() >= 1 && data.director.size() <= 120
+        && (!('productionHouse' in data) || (data.productionHouse is string && data.productionHouse.size() <= 120))
+        && data.certification is string
+        && data.certification in ['U', 'U/A', 'A', 'G', 'PG', 'PG-13', 'R', 'NC-17', 'NR']
+        && (!('synopsis' in data) || (data.synopsis is string && data.synopsis.size() <= 1500))
+        && data.posterKey is string
+        && data.posterKey in [
+          'monsoon_noir', 'deccan_horizon', 'orbit_meridian',
+          'velvet_raga', 'salt_express', 'glass_verdict', 'typographic'
+        ]
+        && (!('theatricalReleaseDate' in data) || isValidDateString(data.theatricalReleaseDate))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation blueprint: OttDeal
+    function isValidDeal(data) {
+      return data.keys().hasAll([
+          'ownerId', 'movieId', 'movieTitle', 'platform', 'rightsType',
+          'territory', 'languages', 'exclusivity', 'status', 'currency',
+          'licenseFee', 'revenueSharePct', 'holdbackDays',
+          'startDate', 'endDate', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'movieId', 'movieTitle', 'platform', 'rightsType',
+          'territory', 'languages', 'exclusivity', 'status', 'currency',
+          'licenseFee', 'revenueSharePct', 'holdbackDays',
+          'startDate', 'endDate', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && (data.ownerId == request.auth.uid || isOwnerAdmin())
+        && isValidId(data.movieId)
+        && data.movieTitle is string && data.movieTitle.size() >= 1 && data.movieTitle.size() <= 160
+        && data.platform is string
+        && data.platform in [
+          'Netflix', 'Prime Video', 'Disney+ Hotstar', 'SonyLIV',
+          'JioCinema', 'ZEE5', 'Aha', 'Apple TV+', 'Hulu', 'MUBI', 'Other'
+        ]
+        && data.rightsType is string
+        && data.rightsType in [
+          'SVOD', 'TVOD', 'AVOD', 'Satellite', 'All Digital', 'Music & Clips'
+        ]
+        && data.territory is string && data.territory.size() >= 1 && data.territory.size() <= 80
+        && data.languages is list && data.languages.size() >= 1 && data.languages.size() <= 10
+        && data.languages[0] is string && data.languages[0].size() >= 1 && data.languages[0].size() <= 40
+        && data.exclusivity is string && data.exclusivity in ['Exclusive', 'Non-Exclusive']
+        && data.status is string
+        && data.status in ['Negotiating', 'Active', 'Expiring Soon', 'Expired', 'Terminated']
+        && data.currency is string && data.currency in ['USD', 'INR']
+        && data.licenseFee is number && data.licenseFee >= 0 && data.licenseFee <= 5000000000
+        && data.revenueSharePct is number && data.revenueSharePct >= 0 && data.revenueSharePct <= 100
+        && data.holdbackDays is number && data.holdbackDays >= 0 && data.holdbackDays <= 730
+        && isValidDateString(data.startDate)
+        && isValidDateString(data.endDate)
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 1000))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation blueprint: WorkspaceMeta (zero PII)
+    function isValidWorkspaceMeta(data) {
+      return data.keys().hasAll(['ownerId', 'sampleSeeded', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'sampleSeeded', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.sampleSeeded is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation blueprint: PlatformPricing (non-PII live commission & handling fee)
+    function isValidPlatformPricing(data) {
+      return data.keys().hasAll(['ownerId', 'commissionRatePct', 'feePerSeatInr', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'commissionRatePct', 'feePerSeatInr', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.commissionRatePct is number && data.commissionRatePct >= 0 && data.commissionRatePct <= 25
+        && data.feePerSeatInr is number && data.feePerSeatInr >= 0 && data.feePerSeatInr <= 100
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation blueprint: OwnerPayoutBank (strictly private bank & UPI payout record)
+    function isValidOwnerPayoutBank(data) {
+      return data.keys().hasAll([
+          'ownerId', 'accountHolderName', 'bankName', 'accountNumber',
+          'ifscCode', 'accountType', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'accountHolderName', 'bankName', 'accountNumber',
+          'ifscCode', 'accountType', 'branchName', 'payoutUpiId',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.accountHolderName is string && data.accountHolderName.size() >= 2 && data.accountHolderName.size() <= 120
+        && data.bankName is string && data.bankName.size() >= 2 && data.bankName.size() <= 120
+        && data.accountNumber is string && data.accountNumber.size() >= 9 && data.accountNumber.size() <= 18
+        && data.accountNumber.matches('^[0-9]{9,18}$')
+        && data.ifscCode is string && data.ifscCode.size() == 11
+        && data.ifscCode.matches('^[A-Z]{4}0[A-Z0-9]{6}$')
+        && data.accountType is string && data.accountType in ['Savings', 'Current']
+        && (!('branchName' in data) || (data.branchName is string && data.branchName.size() <= 120))
+        && (!('payoutUpiId' in data) || (data.payoutUpiId is string && data.payoutUpiId.size() <= 80))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation blueprint: Booking (owner-scoped confirmed ticket, zero raw card/CVV)
+    function isValidBooking(data, enforceSelfOwner) {
+      return data.keys().hasAll([
+          'ownerId', 'referenceId', 'movieId', 'movieTitle', 'posterKey',
+          'certification', 'language', 'format', 'theaterId', 'theaterName',
+          'theaterAddress', 'showDateIso', 'showDateLabel', 'showTimeLabel',
+          'seatIds', 'ticketSubtotalInr', 'convenienceFeeInr', 'totalAmountInr',
+          'paymentMethod', 'paymentDetail', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'referenceId', 'movieId', 'movieTitle', 'posterKey',
+          'certification', 'language', 'format', 'theaterId', 'theaterName',
+          'theaterAddress', 'theaterMapsUri', 'screenLabel', 'soundLabel',
+          'showDateIso', 'showDateLabel', 'showTimeLabel', 'seatIds',
+          'seatTierSummary', 'ticketSubtotalInr', 'convenienceFeeInr',
+          'snackTotalInr', 'snackSummary', 'promoCode', 'discountInr',
+          'totalAmountInr', 'paymentMethod', 'paymentDetail', 'status',
+          'commissionRatePct', 'commissionInr', 'baseFeeInr', 'payoutStatus',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && (!enforceSelfOwner || data.ownerId == request.auth.uid)
+        && data.referenceId is string && data.referenceId.size() >= 1 && data.referenceId.size() <= 64
+        && isValidId(data.movieId)
+        && data.movieTitle is string && data.movieTitle.size() >= 1 && data.movieTitle.size() <= 160
+        && data.posterKey is string
+        && data.posterKey in [
+          'mysaa', 'dhada', 'deccan_epic', 'mass_action', 'family_drama',
+          'train_chase', 'court_thriller', 'scifi_hero', 'village_mass', 'rom_com'
+        ]
+        && data.certification is string && data.certification.size() >= 1 && data.certification.size() <= 16
+        && data.language is string && data.language in ['Telugu', 'Hindi', 'Tamil', 'Malayalam', 'English']
+        && data.format is string && data.format in ['2D', '3D', 'IMAX']
+        && data.theaterId is string && data.theaterId.size() >= 1 && data.theaterId.size() <= 128
+        && data.theaterName is string && data.theaterName.size() >= 1 && data.theaterName.size() <= 160
+        && data.theaterAddress is string && data.theaterAddress.size() <= 300
+        && (!('theaterMapsUri' in data) || (data.theaterMapsUri is string && data.theaterMapsUri.size() <= 500 && data.theaterMapsUri.matches('^https://.*')))
+        && (!('screenLabel' in data) || (data.screenLabel is string && data.screenLabel.size() <= 32))
+        && (!('soundLabel' in data) || (data.soundLabel is string && data.soundLabel.size() <= 40))
+        && isValidDateString(data.showDateIso)
+        && data.showDateLabel is string && data.showDateLabel.size() >= 1 && data.showDateLabel.size() <= 60
+        && data.showTimeLabel is string && data.showTimeLabel.size() >= 1 && data.showTimeLabel.size() <= 30
+        && data.seatIds is list && data.seatIds.size() >= 1 && data.seatIds.size() <= 10
+        && data.seatIds[0] is string && data.seatIds[0].size() >= 1 && data.seatIds[0].size() <= 10
+        && (!('seatTierSummary' in data) || (data.seatTierSummary is string && data.seatTierSummary.size() <= 160))
+        && data.ticketSubtotalInr is number && data.ticketSubtotalInr >= 0 && data.ticketSubtotalInr <= 50000
+        && data.convenienceFeeInr is number && data.convenienceFeeInr >= 0 && data.convenienceFeeInr <= 10000
+        && (!('snackTotalInr' in data) || (data.snackTotalInr is number && data.snackTotalInr >= 0 && data.snackTotalInr <= 20000))
+        && (!('snackSummary' in data) || (data.snackSummary is string && data.snackSummary.size() <= 240))
+        && (!('promoCode' in data) || (data.promoCode is string && data.promoCode.size() <= 32))
+        && (!('discountInr' in data) || (data.discountInr is number && data.discountInr >= 0 && data.discountInr <= 5000))
+        && data.totalAmountInr is number && data.totalAmountInr >= 1 && data.totalAmountInr <= 80000
+        && data.paymentMethod is string && data.paymentMethod in ['upi', 'card', 'netbanking']
+        && data.paymentDetail is string && data.paymentDetail.size() >= 1 && data.paymentDetail.size() <= 120
+        && data.status is string && data.status == 'Confirmed'
+        && (!('commissionRatePct' in data) || (data.commissionRatePct is number && data.commissionRatePct >= 0 && data.commissionRatePct <= 25))
+        && (!('commissionInr' in data) || (data.commissionInr is number && data.commissionInr >= 0 && data.commissionInr <= 25000))
+        && (!('baseFeeInr' in data) || (data.baseFeeInr is number && data.baseFeeInr >= 0 && data.baseFeeInr <= 10000))
+        && (!('payoutStatus' in data) || (data.payoutStatus is string && data.payoutStatus in ['pending', 'settled']))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Collection: /movies/{movieId}
+    match /movies/{movieId} {
+      allow get: if isSignedIn() && isValidId(movieId) && (existing().ownerId == request.auth.uid || isOwnerAdmin());
+      allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isOwnerAdmin());
+
+      allow create: if isVerified()
+        && isValidId(movieId)
+        && isValidMovie(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerified()
+        && isValidId(movieId)
+        && isValidMovie(incoming())
+        && (existing().ownerId == request.auth.uid || isOwnerAdmin())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'releaseYear', 'language', 'genre', 'runtimeMinutes',
+            'director', 'productionHouse', 'certification', 'synopsis',
+            'posterKey', 'theatricalReleaseDate', 'updatedAt'
+          ])
+        );
+
+      allow delete: if isVerified() && isValidId(movieId) && (existing().ownerId == request.auth.uid || isOwnerAdmin());
+    }
+
+    // Collection: /deals/{dealId}
+    match /deals/{dealId} {
+      allow get: if isSignedIn() && isValidId(dealId) && (existing().ownerId == request.auth.uid || isOwnerAdmin());
+      allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isOwnerAdmin());
+
+      allow create: if isVerified()
+        && isValidId(dealId)
+        && isValidDeal(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isMovieOwner(incoming().movieId);
+
+      allow update: if isVerified()
+        && isValidId(dealId)
+        && isValidDeal(incoming())
+        && (existing().ownerId == request.auth.uid || isOwnerAdmin())
+        && (existing().status != 'Terminated' || isOwnerAdmin())
+        && incoming().ownerId == existing().ownerId
+        && incoming().movieId == existing().movieId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isOwnerAdmin()
+          ||
+          // Action: Update deal terms
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'movieTitle', 'platform', 'rightsType', 'territory', 'languages',
+            'exclusivity', 'currency', 'licenseFee', 'revenueSharePct',
+            'holdbackDays', 'startDate', 'endDate', 'notes', 'updatedAt'
+          ])
+          ||
+          // Action: Transition lifecycle status
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'notes', 'updatedAt'])
+          ||
+          // Action: Full edit including status transition
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'movieTitle', 'platform', 'rightsType', 'territory', 'languages',
+            'exclusivity', 'status', 'currency', 'licenseFee', 'revenueSharePct',
+            'holdbackDays', 'startDate', 'endDate', 'notes', 'updatedAt'
+          ])
+        );
+
+      allow delete: if isVerified() && isValidId(dealId) && (existing().ownerId == request.auth.uid || isOwnerAdmin());
+    }
+
+    // Collection: /users/{userId}/meta/{docId} (non-PII sentinel flags only)
+    match /users/{userId}/meta/{docId} {
+      allow get: if isSignedIn() && isValidId(userId) && (userId == request.auth.uid || isOwnerAdmin()) && docId == 'workspace';
+      allow list: if false;
+
+      allow create: if isVerified()
+        && isValidId(userId)
+        && userId == request.auth.uid
+        && docId == 'workspace'
+        && isValidWorkspaceMeta(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerified()
+        && isValidId(userId)
+        && userId == request.auth.uid
+        && docId == 'workspace'
+        && isValidWorkspaceMeta(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['sampleSeeded', 'updatedAt']);
+
+      allow delete: if false;
+    }
+
+    // Collection: /appConfig/{docId} (non-PII public platform pricing; owner-only writes)
+    match /appConfig/{docId} {
+      allow get: if docId == 'pricing';
+      allow list: if false;
+
+      allow create: if isOwnerAdmin()
+        && docId == 'pricing'
+        && isValidPlatformPricing(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isOwnerAdmin()
+        && docId == 'pricing'
+        && isValidPlatformPricing(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'commissionRatePct', 'feePerSeatInr', 'updatedAt'
+        ]);
+
+      allow delete: if false;
+    }
+
+    // Collection: /ownerPrivate/{docId} (strictly private owner bank & UPI payout info)
+    match /ownerPrivate/{docId} {
+      allow get: if isOwnerAdmin() && docId == 'payoutBank';
+      allow list: if false;
+
+      allow create: if isOwnerAdmin()
+        && docId == 'payoutBank'
+        && isValidOwnerPayoutBank(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isOwnerAdmin()
+        && docId == 'payoutBank'
+        && isValidOwnerPayoutBank(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'accountHolderName', 'bankName', 'accountNumber',
+          'ifscCode', 'accountType', 'branchName', 'payoutUpiId', 'updatedAt'
+        ]);
+
+      allow delete: if isOwnerAdmin() && docId == 'payoutBank';
+    }
+
+    // Collection: /bookings/{bookingId}
+    match /bookings/{bookingId} {
+      allow get: if isSignedIn() && isValidId(bookingId) && (existing().ownerId == request.auth.uid || isOwnerAdmin());
+      allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isOwnerAdmin());
+
+      allow create: if isVerified()
+        && isValidId(bookingId)
+        && isValidBooking(incoming(), true)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      // Only the verified app owner can toggle settlement tracking status; ticket financials remain immutable
+      allow update: if isOwnerAdmin()
+        && isValidId(bookingId)
+        && isValidBooking(incoming(), false)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['payoutStatus', 'updatedAt']);
+
+      allow delete: if false;
+    }
+  }
+}

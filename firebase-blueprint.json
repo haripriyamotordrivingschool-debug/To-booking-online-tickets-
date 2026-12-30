@@ -1,0 +1,624 @@
+{
+  "entities": {
+    "Movie": {
+      "title": "Movie",
+      "description": "A feature film or title record in the studio catalog.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the catalog owner."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160,
+          "description": "Official release title of the movie."
+        },
+        "releaseYear": {
+          "type": "number",
+          "description": "Theatrical or planned release year (1900 to 2035)."
+        },
+        "language": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Primary original audio language."
+        },
+        "genre": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Primary film genre."
+        },
+        "runtimeMinutes": {
+          "type": "number",
+          "description": "Feature runtime in minutes (1 to 600)."
+        },
+        "director": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Primary director name."
+        },
+        "productionHouse": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Studio or production banner."
+        },
+        "certification": {
+          "type": "string",
+          "enum": ["U", "U/A", "A", "G", "PG", "PG-13", "R", "NC-17", "NR"],
+          "description": "Censor or age rating certificate."
+        },
+        "synopsis": {
+          "type": "string",
+          "maxLength": 1500,
+          "description": "Short logline or plot synopsis."
+        },
+        "posterKey": {
+          "type": "string",
+          "enum": [
+            "monsoon_noir",
+            "deccan_horizon",
+            "orbit_meridian",
+            "velvet_raga",
+            "salt_express",
+            "glass_verdict",
+            "typographic"
+          ],
+          "description": "Visual poster asset key or typographic fallback."
+        },
+        "theatricalReleaseDate": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "description": "Optional theatrical premiere date in YYYY-MM-DD format."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set on creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp updated on every write."
+        }
+      },
+      "required": [
+        "ownerId",
+        "title",
+        "releaseYear",
+        "language",
+        "genre",
+        "runtimeMinutes",
+        "director",
+        "certification",
+        "posterKey",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "OttDeal": {
+      "title": "OttDeal",
+      "description": "An OTT or digital distribution licensing contract linked to a Movie.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the deal owner."
+        },
+        "movieId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Reference ID of the parent Movie document."
+        },
+        "movieTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160,
+          "description": "Denormalized movie title for list display."
+        },
+        "platform": {
+          "type": "string",
+          "enum": [
+            "Netflix",
+            "Prime Video",
+            "Disney+ Hotstar",
+            "SonyLIV",
+            "JioCinema",
+            "ZEE5",
+            "Aha",
+            "Apple TV+",
+            "Hulu",
+            "MUBI",
+            "Other"
+          ],
+          "description": "Licensed streaming platform."
+        },
+        "rightsType": {
+          "type": "string",
+          "enum": [
+            "SVOD",
+            "TVOD",
+            "AVOD",
+            "Satellite",
+            "All Digital",
+            "Music & Clips"
+          ],
+          "description": "Category of exhibition or digital rights."
+        },
+        "territory": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Licensed geographic region or territory."
+        },
+        "languages": {
+          "type": "array",
+          "description": "Audio and subtitle language rights (1 to 10 items)."
+        },
+        "exclusivity": {
+          "type": "string",
+          "enum": ["Exclusive", "Non-Exclusive"],
+          "description": "Exclusivity terms of the license."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Negotiating", "Active", "Expiring Soon", "Expired", "Terminated"],
+          "description": "Contract lifecycle status. Terminated is locked."
+        },
+        "currency": {
+          "type": "string",
+          "enum": ["USD", "INR"],
+          "description": "Contract currency code."
+        },
+        "licenseFee": {
+          "type": "number",
+          "description": "Minimum guarantee or flat license fee (0 to 5,000,000,000)."
+        },
+        "revenueSharePct": {
+          "type": "number",
+          "description": "Optional net revenue share percentage (0 to 100)."
+        },
+        "holdbackDays": {
+          "type": "number",
+          "description": "Days after theatrical release before OTT premiere (0 to 730)."
+        },
+        "startDate": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "description": "License window start date in YYYY-MM-DD format."
+        },
+        "endDate": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "description": "License window end date in YYYY-MM-DD format."
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 1000,
+          "description": "Optional contract notes, deliverables, or renewal terms."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set on creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp updated on every write."
+        }
+      },
+      "required": [
+        "ownerId",
+        "movieId",
+        "movieTitle",
+        "platform",
+        "rightsType",
+        "territory",
+        "languages",
+        "exclusivity",
+        "status",
+        "currency",
+        "licenseFee",
+        "revenueSharePct",
+        "holdbackDays",
+        "startDate",
+        "endDate",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "WorkspaceMeta": {
+      "title": "WorkspaceMeta",
+      "description": "Non-PII workspace metadata tracking one-time sample catalog seeding.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the workspace owner."
+        },
+        "sampleSeeded": {
+          "type": "boolean",
+          "description": "Whether the starter sample catalog has already been seeded."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set on creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp updated on write."
+        }
+      },
+      "required": ["ownerId", "sampleSeeded", "createdAt", "updatedAt"]
+    },
+    "Booking": {
+      "title": "Booking",
+      "description": "An owner-scoped confirmed movie ticket booking saved in Movie Pay.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the ticket holder."
+        },
+        "referenceId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "Booking confirmation reference ID."
+        },
+        "movieId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Catalog movie identifier."
+        },
+        "movieTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160,
+          "description": "Movie display title."
+        },
+        "posterKey": {
+          "type": "string",
+          "enum": [
+            "mysaa",
+            "dhada",
+            "deccan_epic",
+            "mass_action",
+            "family_drama",
+            "train_chase",
+            "court_thriller",
+            "scifi_hero",
+            "village_mass",
+            "rom_com"
+          ],
+          "description": "Movie poster key."
+        },
+        "certification": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 16,
+          "description": "Movie censor certificate."
+        },
+        "language": {
+          "type": "string",
+          "enum": ["Telugu", "Hindi", "Tamil", "Malayalam", "English"],
+          "description": "Booked audio language."
+        },
+        "format": {
+          "type": "string",
+          "enum": ["2D", "3D", "IMAX"],
+          "description": "Booked screen format."
+        },
+        "theaterId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "Google Maps Place ID of the cinema."
+        },
+        "theaterName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160,
+          "description": "Cinema display name."
+        },
+        "theaterAddress": {
+          "type": "string",
+          "maxLength": 300,
+          "description": "Cinema formatted address."
+        },
+        "theaterMapsUri": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Optional Google Maps directions URL."
+        },
+        "screenLabel": {
+          "type": "string",
+          "maxLength": 32,
+          "description": "Optional auditorium screen number label (e.g. Screen 1)."
+        },
+        "soundLabel": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "Optional projection/audio format label (e.g. Dolby Atmos)."
+        },
+        "showDateIso": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "description": "Show date in YYYY-MM-DD format."
+        },
+        "showDateLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Human-readable show date label."
+        },
+        "showTimeLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 30,
+          "description": "Showtime slot label."
+        },
+        "seatIds": {
+          "type": "array",
+          "description": "Booked seat identifiers (1 to 10 items)."
+        },
+        "seatTierSummary": {
+          "type": "string",
+          "maxLength": 160,
+          "description": "Optional per-tier ticket price breakdown summary."
+        },
+        "ticketSubtotalInr": {
+          "type": "number",
+          "description": "Ticket subtotal in INR."
+        },
+        "convenienceFeeInr": {
+          "type": "number",
+          "description": "Convenience fee in INR."
+        },
+        "snackTotalInr": {
+          "type": "number",
+          "description": "Optional snacks total in INR."
+        },
+        "snackSummary": {
+          "type": "string",
+          "maxLength": 240,
+          "description": "Optional snacks summary text."
+        },
+        "promoCode": {
+          "type": "string",
+          "maxLength": 32,
+          "description": "Optional applied promo offer code."
+        },
+        "discountInr": {
+          "type": "number",
+          "description": "Optional promo discount in INR."
+        },
+        "totalAmountInr": {
+          "type": "number",
+          "description": "Final payable amount in INR."
+        },
+        "paymentMethod": {
+          "type": "string",
+          "enum": ["upi", "card", "netbanking"],
+          "description": "Selected payment mode."
+        },
+        "paymentDetail": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Masked payment summary (no card number/CVV)."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Confirmed"],
+          "description": "Immutable terminal booking status."
+        },
+        "commissionRatePct": {
+          "type": "number",
+          "description": "Optional owner commission percentage captured at booking time (0 to 25)."
+        },
+        "commissionInr": {
+          "type": "number",
+          "description": "Optional owner commission amount in INR captured at booking time."
+        },
+        "baseFeeInr": {
+          "type": "number",
+          "description": "Optional base handling fee excluding GST in INR captured at booking time."
+        },
+        "payoutStatus": {
+          "type": "string",
+          "enum": ["pending", "settled"],
+          "description": "Optional owner settlement tracking status."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set on creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set on creation."
+        }
+      },
+      "required": [
+        "ownerId",
+        "referenceId",
+        "movieId",
+        "movieTitle",
+        "posterKey",
+        "certification",
+        "language",
+        "format",
+        "theaterId",
+        "theaterName",
+        "theaterAddress",
+        "showDateIso",
+        "showDateLabel",
+        "showTimeLabel",
+        "seatIds",
+        "ticketSubtotalInr",
+        "convenienceFeeInr",
+        "totalAmountInr",
+        "paymentMethod",
+        "paymentDetail",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PlatformPricing": {
+      "title": "PlatformPricing",
+      "description": "Non-PII platform commission and handling fee configuration managed solely by the app owner.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the app owner."
+        },
+        "commissionRatePct": {
+          "type": "number",
+          "description": "Owner commission percentage on ticket subtotal (0 to 25)."
+        },
+        "feePerSeatInr": {
+          "type": "number",
+          "description": "Base platform handling fee per ticket excluding 18% GST in INR (0 to 100)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set on creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp updated on every write."
+        }
+      },
+      "required": ["ownerId", "commissionRatePct", "feePerSeatInr", "createdAt", "updatedAt"]
+    },
+    "OwnerPayoutBank": {
+      "title": "OwnerPayoutBank",
+      "description": "Strictly private bank account and UPI payout details accessible only to the verified app owner.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the app owner."
+        },
+        "accountHolderName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120,
+          "description": "Legal account holder name matching the bank account."
+        },
+        "bankName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120,
+          "description": "Bank name."
+        },
+        "accountNumber": {
+          "type": "string",
+          "minLength": 9,
+          "maxLength": 18,
+          "pattern": "^[0-9]{9,18}$",
+          "description": "Bank account number (9 to 18 digits)."
+        },
+        "ifscCode": {
+          "type": "string",
+          "minLength": 11,
+          "maxLength": 11,
+          "pattern": "^[A-Z]{4}0[A-Z0-9]{6}$",
+          "description": "Indian Financial System Code (IFSC)."
+        },
+        "accountType": {
+          "type": "string",
+          "enum": ["Savings", "Current"],
+          "description": "Bank account type."
+        },
+        "branchName": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Optional bank branch name."
+        },
+        "payoutUpiId": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Optional payout UPI ID for quick reference."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set on creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp updated on every write."
+        }
+      },
+      "required": [
+        "ownerId",
+        "accountHolderName",
+        "bankName",
+        "accountNumber",
+        "ifscCode",
+        "accountType",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/movies/{movieId}": {
+      "schema": { "$ref": "#/entities/Movie" },
+      "description": "Owner-scoped film catalog records."
+    },
+    "/deals/{dealId}": {
+      "schema": { "$ref": "#/entities/OttDeal" },
+      "description": "Owner-scoped OTT rights licensing deals referencing Movie documents."
+    },
+    "/users/{userId}/meta/{docId}": {
+      "schema": { "$ref": "#/entities/WorkspaceMeta" },
+      "description": "Owner-scoped non-PII workspace flags (docId='workspace')."
+    },
+    "/bookings/{bookingId}": {
+      "schema": { "$ref": "#/entities/Booking" },
+      "description": "Customer-owned confirmed movie ticket bookings; full read and settlement-status rights for the verified app owner."
+    },
+    "/appConfig/{docId}": {
+      "schema": { "$ref": "#/entities/PlatformPricing" },
+      "description": "Publicly readable non-PII platform pricing configuration (docId='pricing'), writable solely by the verified app owner."
+    },
+    "/ownerPrivate/{docId}": {
+      "schema": { "$ref": "#/entities/OwnerPayoutBank" },
+      "description": "Private owner-only bank payout details (docId='payoutBank'), strictly isolated to the verified app owner."
+    }
+  }
+}
